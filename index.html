@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF → TXT Converter | ForumIAS Format</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --accent: #f5c518;
+    --accent2: #ff6b35;
+    --text: #e8e8e8;
+    --muted: #666;
+    --green: #4ade80;
+    --red: #f87171;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(245,197,24,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(245,197,24,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  header { text-align: center; margin-bottom: 48px; }
+
+  .badge {
+    display: inline-block;
+    background: var(--accent);
+    color: #000;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    padding: 4px 12px;
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 12px;
+  }
+
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 2px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: #1a1a00;
+  }
+
+  .upload-zone:hover::before, .upload-zone.drag-over::before { opacity: 1; }
+
+  .upload-icon { font-size: 48px; margin-bottom: 16px; display: block; }
+
+  .upload-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .upload-sub {
+    color: var(--muted);
+    font-size: 13px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  #fileInput { display: none; }
+
+  .status-bar {
+    display: none;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 16px 20px;
+    margin-top: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .status-bar.show { display: flex; }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+    animation: pulse 1s infinite;
+  }
+
+  .status-dot.done { background: var(--green); animation: none; }
+  .status-dot.error { background: var(--red); animation: none; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .progress-wrap {
+    display: none;
+    margin-top: 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    height: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-wrap.show { display: block; }
+
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+
+  .output-section {
+    display: none;
+    margin-top: 32px;
+    animation: fadeUp 0.4s ease;
+  }
+
+  .output-section.show { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .output-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .output-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .output-stats {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .output-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 24px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 500px;
+    overflow-y: auto;
+    color: #c8c8c8;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) transparent;
+  }
+
+  .output-box::-webkit-scrollbar { width: 4px; }
+  .output-box::-webkit-scrollbar-track { background: transparent; }
+  .output-box::-webkit-scrollbar-thumb { background: var(--accent); }
+
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-radius: 2px;
+    text-decoration: none;
+  }
+
+  .btn-primary { background: var(--accent); color: #000; }
+
+  .btn-primary:hover {
+    background: #ffd700;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(245,197,24,0.3);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    margin-top: 48px;
+    border: 1px solid var(--border);
+  }
+
+  .info-card { background: var(--surface); padding: 20px; }
+  .info-card-icon { font-size: 20px; margin-bottom: 8px; }
+  .info-card-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  .info-card-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  .format-preview {
+    margin-top: 32px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .format-preview-header {
+    background: var(--surface2);
+    padding: 12px 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .format-preview-body {
+    background: var(--surface);
+    padding: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    color: #aaa;
+  }
+
+  .hl-q { color: var(--accent); }
+  .hl-ans { color: var(--green); }
+  .hl-ex { color: #7dd3fc; }
+  .hl-emoji { color: var(--accent2); }
+
+  footer {
+    text-align: center;
+    margin-top: 64px;
+    padding-top: 32px;
+    border-top: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .error-box {
+    display: none;
+    background: #1a0000;
+    border: 1px solid var(--red);
+    border-radius: 2px;
+    padding: 16px 20px;
+    margin-top: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--red);
+  }
+
+  .error-box.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="badge">ForumIAS Format Converter</div>
+    <h1>PDF <span>→</span> TXT</h1>
+    <p class="subtitle">Upload a test PDF · Get structured .txt output instantly</p>
+  </header>
+
+  <div class="upload-zone" id="uploadZone">
+    <span class="upload-icon">📄</span>
+    <div class="upload-title">Drop your PDF here or click to browse</div>
+    <div class="upload-sub">Supports ForumIAS SFG / Level test PDFs · Any page count</div>
+    <input type="file" id="fileInput" accept=".pdf">
+  </div>
+
+  <div class="status-bar" id="statusBar">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">Processing...</span>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="output-section" id="outputSection">
+    <div class="output-header">
+      <span class="output-label">▸ Output Preview</span>
+      <span class="output-stats" id="outputStats"></span>
+    </div>
+    <div class="output-box" id="outputBox"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="downloadBtn">⬇ Download .txt</button>
+      <button class="btn btn-secondary" id="copyBtn">⧉ Copy to Clipboard</button>
+      <button class="btn btn-secondary" id="resetBtn">↺ Convert Another</button>
+    </div>
+  </div>
+
+  <div class="format-preview">
+    <div class="format-preview-header">
+      <span>●</span> Output Format Structure
+    </div>
+    <div class="format-preview-body">
+<span class="hl-q">Q1. Consider the following statements:</span>
+1. Statement one text here
+2. Statement two text here
+Which of the statements given above is/are correct?
+<span class="hl-emoji">😂</span>
+Option A
+<span class="hl-ans">Option B ✅</span>
+Option C
+Option D
+<span class="hl-ex">Ex: Full explanation text from the PDF, preserving all details...</span>
+
+<span class="hl-q">Q2. With reference to...</span>
+...
+    </div>
+  </div>
+
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="info-card-icon">🔍</div>
+      <div class="info-card-title">Smart Extraction</div>
+      <div class="info-card-desc">Parses questions, options, answers & explanations from any ForumIAS PDF layout</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-icon">✅</div>
+      <div class="info-card-title">Correct Answer Marked</div>
+      <div class="info-card-desc">Correct option is automatically tagged with ✅ based on the Ans) field</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-icon">😂</div>
+      <div class="info-card-title">Emoji Separator</div>
+      <div class="info-card-desc">😂 emoji placed between question and options exactly as per format</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-icon">⬇</div>
+      <div class="info-card-title">One-Click Download</div>
+      <div class="info-card-desc">Download the formatted .txt file instantly, ready to use</div>
+    </div>
+  </div>
+
+  <footer>
+    ForumIAS PDF → TXT Converter &nbsp;|&nbsp; Processes locally in your browser &nbsp;|&nbsp; No data uploaded to any server
+  </footer>
+
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const statusBar = document.getElementById('statusBar');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const progressWrap = document.getElementById('progressWrap');
+const progressBar = document.getElementById('progressBar');
+const outputSection = document.getElementById('outputSection');
+const outputBox = document.getElementById('outputBox');
+const outputStats = document.getElementById('outputStats');
+const downloadBtn = document.getElementById('downloadBtn');
+const copyBtn = document.getElementById('copyBtn');
+const resetBtn = document.getElementById('resetBtn');
+const errorBox = document.getElementById('errorBox');
+
+let currentOutput = '';
+let currentFilename = '';
+
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') processFile(file);
+  else showError('Please drop a valid PDF file.');
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+
+function showStatus(msg, state = 'loading') {
+  statusBar.classList.add('show');
+  statusText.textContent = msg;
+  statusDot.className = 'status-dot' + (state === 'done' ? ' done' : state === 'error' ? ' error' : '');
+}
+
+function showError(msg) {
+  errorBox.textContent = '⚠ ' + msg;
+  errorBox.classList.add('show');
+  showStatus('Error encountered', 'error');
+  progressWrap.classList.remove('show');
+}
+
+function setProgress(pct) {
+  progressWrap.classList.add('show');
+  progressBar.style.width = pct + '%';
+}
+
+async function processFile(file) {
+  errorBox.classList.remove('show');
+  outputSection.classList.remove('show');
+  currentFilename = file.name.replace(/\.pdf$/i, '');
+  showStatus('Loading PDF: ' + file.name);
+  setProgress(5);
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const totalPages = pdf.numPages;
+    showStatus(`Extracting text from ${totalPages} pages...`);
+
+    let fullText = '';
+    for (let i = 1; i <= totalPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const lines = [];
+      let lastY = null;
+      let lineText = '';
+      for (const item of content.items) {
+        if (lastY !== null && Math.abs(item.transform[5] - lastY) > 3) {
+          if (lineText.trim()) lines.push(lineText.trim());
+          lineText = '';
+        }
+        lineText += item.str + ' ';
+        lastY = item.transform[5];
+      }
+      if (lineText.trim()) lines.push(lineText.trim());
+      fullText += lines.join('\n') + '\n';
+      setProgress(5 + Math.round((i / totalPages) * 60));
+    }
+
+    showStatus('Parsing questions and formatting output...');
+    setProgress(70);
+    const formatted = parseAndFormat(fullText);
+    setProgress(95);
+    showStatus(`Done! Extracted ${countQuestions(formatted)} questions.`, 'done');
+    setProgress(100);
+
+    currentOutput = formatted;
+    const lines = formatted.split('\n').length;
+    const qs = countQuestions(formatted);
+    outputStats.textContent = `${qs} questions · ${lines} lines · ${(new Blob([formatted]).size / 1024).toFixed(1)} KB`;
+    outputBox.textContent = formatted;
+    outputSection.classList.add('show');
+
+  } catch (err) {
+    showError('Failed to process PDF: ' + err.message);
+    console.error(err);
+  }
+}
+
+function countQuestions(text) {
+  return (text.match(/^Q\d+\./gm) || []).length;
+}
+
+function parseAndFormat(rawText) {
+  const lines = rawText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  const cleanLines = lines.filter(l => {
+    if (/^Forum Learning Centre/.test(l)) return false;
+    if (/^9311740400/.test(l)) return false;
+    if (/^https?:\/\//.test(l) && l.length < 80) return false;
+    if (/^\[\d+\]$/.test(l)) return false;
+    if (/^SFG 20\d\d \| Level/.test(l)) return false;
+    return true;
+  });
+
+  const output = [];
+  let i = 0;
+  let qNumber = 0;
+
+  while (i < cleanLines.length) {
+    const line = cleanLines[i];
+    const qMatch = line.match(/^Q\.?\s*(\d+)\s*\)/i);
+    if (qMatch) {
+      qNumber++;
+      let qText = line.replace(/^Q\.?\s*\d+\s*\)\s*/i, '').trim();
+      i++;
+
+      while (i < cleanLines.length) {
+        const next = cleanLines[i];
+        if (/^[a-d]\s*\)/i.test(next) || /^Ans\s*\)/i.test(next) || /^Q\.?\s*\d+\s*\)/i.test(next)) break;
+        qText += '\n' + next;
+        i++;
+      }
+
+      const options = [];
+      while (i < cleanLines.length && /^[a-d]\s*\)/i.test(cleanLines[i])) {
+        options.push(cleanLines[i].replace(/^([a-d])\s*\)/i, (m, g) => g.toLowerCase() + ')').trim());
+        i++;
+      }
+
+      let ansLetter = '';
+      while (i < cleanLines.length) {
+        const cur = cleanLines[i];
+        if (/^Ans\s*\)\s*[a-d]/i.test(cur)) {
+          const m = cur.match(/^Ans\s*\)\s*([a-d])/i);
+          if (m) ansLetter = m[1].toLowerCase();
+          i++; break;
+        }
+        if (/^Q\.?\s*\d+\s*\)/i.test(cur)) break;
+        i++;
+      }
+
+      let expStarted = false;
+      let expBuffer = [];
+      while (i < cleanLines.length) {
+        const cur = cleanLines[i];
+        if (/^Q\.?\s*\d+\s*\)/i.test(cur)) break;
+        if (/^Source\s*[:\)]/i.test(cur)) { i++; continue; }
+        if (/^Subject\s*[:\)]/i.test(cur)) { i++; continue; }
+        if (/^Topic\s*[:\)]/i.test(cur)) { i++; continue; }
+        if (/^Subtopic\s*[:\)]/i.test(cur)) { i++; continue; }
+        if (/^Ans\s*\)/i.test(cur)) { i++; continue; }
+        if (/^Exp\s*\)\s*Option\s+[a-d]\s+is\s+the\s+correct/i.test(cur)) { expStarted = true; i++; continue; }
+        if (expStarted || expBuffer.length > 0 || /^(Statement|The |Under |As |In |According|Note|For |Both |Option |When |This |It |A |An |Each |Every |With |Since |While |If |Because)/i.test(cur)) {
+          expStarted = true;
+          expBuffer.push(cur);
+        } else if (/^Exp\s*\)/i.test(cur)) {
+          expStarted = true;
+        }
+        i++;
+      }
+
+      const expText = expBuffer.join(' ').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+
+      if (options.length === 0 && qText.trim().length < 5) continue;
+
+      output.push(`Q${qNumber}. ${qText.trim()}`);
+      output.push('😂');
+      for (const opt of options) {
+        const optLetter = opt[0].toLowerCase();
+        const optText = opt.replace(/^[a-d]\)\s*/i, '').trim();
+        output.push(ansLetter && optLetter === ansLetter ? `${optText} ✅` : optText);
+      }
+      if (expText) output.push(`Ex: ${expText}`);
+      output.push('');
+      continue;
+    }
+    i++;
+  }
+
+  if (qNumber < 3) return fallbackParse(rawText);
+  return output.join('\n');
+}
+
+function fallbackParse(rawText) {
+  const lines = rawText.split('\n').map(l => l.trim()).filter(l => l);
+  const output = [];
+  let qNum = 0;
+  let i = 0;
+
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^Q\.?\s*\d+\s*\)/.test(l)) {
+      qNum++;
+      let rawBlock = [l];
+      i++;
+      while (i < lines.length && !/^Q\.?\s*\d+\s*\)/.test(lines[i])) {
+        rawBlock.push(lines[i]);
+        i++;
+      }
+
+      let optStart = -1;
+      for (let j = 0; j < rawBlock.length; j++) {
+        if (/^a\s*\)/i.test(rawBlock[j])) { optStart = j; break; }
+      }
+
+      let qText = rawBlock[0].replace(/^Q\.?\s*\d+\s*\)\s*/i, '').trim();
+      if (optStart > 1) qText = rawBlock.slice(0, optStart).join('\n').replace(/^Q\.?\s*\d+\s*\)\s*/i, '').trim();
+
+      const opts = [];
+      if (optStart >= 0) {
+        for (let j = optStart; j < rawBlock.length; j++) {
+          if (/^[a-d]\s*\)/i.test(rawBlock[j])) opts.push(rawBlock[j]);
+        }
+      }
+
+      const ansLine = rawBlock.find(x => /^Ans\s*\)\s*[a-d]/i.test(x));
+      const ansMatch = ansLine ? ansLine.match(/^Ans\s*\)\s*([a-d])/i) : null;
+      const ans = ansMatch ? ansMatch[1].toLowerCase() : '';
+
+      const expStart = rawBlock.findIndex(x => /^Exp\s*\)/.test(x));
+      let expText = '';
+      if (expStart >= 0) {
+        expText = rawBlock.slice(expStart + 1).filter(x =>
+          !/^Source\s*[:)]/i.test(x) && !/^Subject\s*[:)]/i.test(x) &&
+          !/^Topic\s*[:)]/i.test(x) && !/^Subtopic\s*[:)]/i.test(x) &&
+          !/^https?:\/\//i.test(x) && !/^9311/.test(x) &&
+          !/^Forum Learning/.test(x) && !/^\[\d+\]$/.test(x)
+        ).join(' ').replace(/\s+/g, ' ').trim();
+      }
+
+      output.push(`Q${qNum}. ${qText}`);
+      output.push('😂');
+      for (const opt of opts) {
+        const letter = opt.match(/^([a-d])\s*\)/i)?.[1]?.toLowerCase() || '';
+        const text = opt.replace(/^[a-d]\s*\)\s*/i, '').trim();
+        output.push(ans && letter === ans ? `${text} ✅` : text);
+      }
+      if (expText) output.push(`Ex: ${expText}`);
+      output.push('');
+      continue;
+    }
+    i++;
+  }
+  return output.join('\n');
+}
+
+downloadBtn.addEventListener('click', () => {
+  if (!currentOutput) return;
+  const blob = new Blob([currentOutput], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = (currentFilename || 'converted') + '_formatted.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+copyBtn.addEventListener('click', async () => {
+  if (!currentOutput) return;
+  await navigator.clipboard.writeText(currentOutput);
+  copyBtn.textContent = '✓ Copied!';
+  setTimeout(() => { copyBtn.textContent = '⧉ Copy to Clipboard'; }, 2000);
+});
+
+resetBtn.addEventListener('click', () => {
+  fileInput.value = '';
+  currentOutput = '';
+  statusBar.classList.remove('show');
+  progressWrap.classList.remove('show');
+  progressBar.style.width = '0%';
+  outputSection.classList.remove('show');
+  errorBox.classList.remove('show');
+  outputBox.textContent = '';
+});
+</script>
+</body>
+</html>
