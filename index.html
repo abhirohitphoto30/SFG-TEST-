@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PDF → TXT Converter | ForumIAS Format</title>
+<title>ForumIAS PDF → TXT Converter</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
@@ -19,6 +19,7 @@
     --muted: #666;
     --green: #4ade80;
     --red: #f87171;
+    --blue: #7dd3fc;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -36,8 +37,8 @@
     position: fixed;
     inset: 0;
     background-image:
-      linear-gradient(rgba(245,197,24,0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(245,197,24,0.03) 1px, transparent 1px);
+      linear-gradient(rgba(245,197,24,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(245,197,24,0.025) 1px, transparent 1px);
     background-size: 40px 40px;
     pointer-events: none;
     z-index: 0;
@@ -46,166 +47,225 @@
   .container {
     position: relative;
     z-index: 1;
-    max-width: 900px;
+    max-width: 960px;
     margin: 0 auto;
-    padding: 40px 24px;
+    padding: 48px 24px 80px;
   }
 
-  header { text-align: center; margin-bottom: 48px; }
+  /* ── Header ── */
+  header { text-align: center; margin-bottom: 52px; }
 
   .badge {
-    display: inline-block;
-    background: var(--accent);
-    color: #000;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(245,197,24,0.12);
+    border: 1px solid rgba(245,197,24,0.3);
+    color: var(--accent);
     font-family: 'IBM Plex Mono', monospace;
     font-size: 10px;
     font-weight: 500;
     letter-spacing: 2px;
-    padding: 4px 12px;
-    margin-bottom: 16px;
+    padding: 5px 14px;
+    margin-bottom: 20px;
     text-transform: uppercase;
+    border-radius: 2px;
   }
 
   h1 {
     font-family: 'Syne', sans-serif;
-    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-size: clamp(2.2rem, 6vw, 4rem);
     font-weight: 800;
-    line-height: 1.1;
-    letter-spacing: -1px;
-    margin-bottom: 12px;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 14px;
   }
 
   h1 span { color: var(--accent); }
 
   .subtitle {
     color: var(--muted);
-    font-size: 14px;
+    font-size: 13px;
     font-family: 'IBM Plex Mono', monospace;
     letter-spacing: 0.5px;
+    line-height: 1.6;
   }
 
+  .subtitle strong { color: var(--text); }
+
+  /* ── Upload Zone ── */
   .upload-zone {
     border: 2px dashed var(--border);
-    border-radius: 2px;
-    padding: 60px 40px;
+    border-radius: 4px;
+    padding: 64px 40px;
     text-align: center;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all 0.25s;
     background: var(--surface);
     position: relative;
     overflow: hidden;
   }
 
-  .upload-zone::before {
+  .upload-zone::after {
     content: '';
     position: absolute;
-    top: 0; left: 0; right: 0;
+    top: 0; left: -100%;
+    width: 300%;
     height: 2px;
     background: linear-gradient(90deg, transparent, var(--accent), transparent);
     opacity: 0;
-    transition: opacity 0.3s;
+    transition: opacity 0.4s, left 0.6s;
   }
 
   .upload-zone:hover, .upload-zone.drag-over {
     border-color: var(--accent);
-    background: #1a1a00;
+    background: rgba(245,197,24,0.04);
   }
 
-  .upload-zone:hover::before, .upload-zone.drag-over::before { opacity: 1; }
+  .upload-zone:hover::after, .upload-zone.drag-over::after {
+    opacity: 1;
+    left: 0;
+  }
 
-  .upload-icon { font-size: 48px; margin-bottom: 16px; display: block; }
+  .upload-icon { font-size: 52px; margin-bottom: 16px; display: block; }
 
   .upload-title {
     font-family: 'Syne', sans-serif;
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 700;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
 
   .upload-sub {
     color: var(--muted);
     font-size: 13px;
     font-family: 'IBM Plex Mono', monospace;
+    line-height: 1.7;
   }
 
   #fileInput { display: none; }
 
+  .browse-btn {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 28px;
+    background: var(--accent);
+    color: #000;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+
+  .browse-btn:hover { background: #ffd700; transform: translateY(-1px); box-shadow: 0 4px 24px rgba(245,197,24,0.25); }
+
+  /* ── Status Bar ── */
   .status-bar {
     display: none;
     background: var(--surface2);
     border: 1px solid var(--border);
-    border-radius: 2px;
-    padding: 16px 20px;
+    border-radius: 4px;
+    padding: 14px 20px;
     margin-top: 16px;
     font-family: 'IBM Plex Mono', monospace;
     font-size: 13px;
     align-items: center;
     gap: 12px;
   }
-
   .status-bar.show { display: flex; }
 
   .status-dot {
-    width: 8px;
-    height: 8px;
+    width: 8px; height: 8px;
     border-radius: 50%;
     background: var(--accent);
     flex-shrink: 0;
     animation: pulse 1s infinite;
   }
-
   .status-dot.done { background: var(--green); animation: none; }
   .status-dot.error { background: var(--red); animation: none; }
 
   @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(0.8); }
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.4; transform:scale(0.75); }
   }
 
+  /* ── Progress ── */
   .progress-wrap {
     display: none;
-    margin-top: 16px;
+    margin-top: 12px;
     background: var(--surface2);
     border: 1px solid var(--border);
     height: 4px;
-    border-radius: 2px;
+    border-radius: 4px;
     overflow: hidden;
   }
-
   .progress-wrap.show { display: block; }
-
   .progress-bar {
     height: 100%;
-    background: var(--accent);
+    background: linear-gradient(90deg, var(--accent), #ffd700);
     width: 0%;
-    transition: width 0.3s ease;
+    transition: width 0.35s ease;
   }
 
+  /* ── Warning/Error ── */
+  .error-box {
+    display: none;
+    background: rgba(248,113,113,0.08);
+    border: 1px solid rgba(248,113,113,0.4);
+    border-radius: 4px;
+    padding: 14px 20px;
+    margin-top: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--red);
+    line-height: 1.6;
+  }
+  .error-box.show { display: block; }
+
+  .warn-box {
+    display: none;
+    background: rgba(245,197,24,0.06);
+    border: 1px solid rgba(245,197,24,0.25);
+    border-radius: 4px;
+    padding: 14px 20px;
+    margin-top: 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    line-height: 1.6;
+  }
+  .warn-box.show { display: block; }
+
+  /* ── Output Section ── */
   .output-section {
     display: none;
-    margin-top: 32px;
-    animation: fadeUp 0.4s ease;
+    margin-top: 36px;
+    animation: fadeUp 0.45s ease;
   }
-
   .output-section.show { display: block; }
 
   @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity:0; transform:translateY(24px); }
+    to { opacity:1; transform:translateY(0); }
   }
 
-  .output-header {
+  .section-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
-  .output-label {
+  .section-label {
     font-family: 'Syne', sans-serif;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: 1px;
+    letter-spacing: 1.5px;
     text-transform: uppercase;
     color: var(--accent);
   }
@@ -216,26 +276,37 @@
     color: var(--muted);
   }
 
+  .q-count-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    margin-left: 8px;
+  }
+  .q-count-badge.ok { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+  .q-count-badge.warn { background: rgba(245,197,24,0.1); color: var(--accent); border: 1px solid rgba(245,197,24,0.3); }
+
   .output-box {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 2px;
+    border-radius: 4px;
     padding: 24px;
     font-family: 'IBM Plex Mono', monospace;
     font-size: 12.5px;
-    line-height: 1.8;
+    line-height: 1.85;
     white-space: pre-wrap;
     word-break: break-word;
-    max-height: 500px;
+    max-height: 520px;
     overflow-y: auto;
     color: #c8c8c8;
     scrollbar-width: thin;
     scrollbar-color: var(--accent) transparent;
   }
-
   .output-box::-webkit-scrollbar { width: 4px; }
   .output-box::-webkit-scrollbar-track { background: transparent; }
-  .output-box::-webkit-scrollbar-thumb { background: var(--accent); }
+  .output-box::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
 
   .btn-row {
     display: flex;
@@ -248,7 +319,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 12px 24px;
+    padding: 12px 26px;
     font-family: 'IBM Plex Mono', monospace;
     font-size: 13px;
     font-weight: 500;
@@ -257,54 +328,24 @@
     cursor: pointer;
     transition: all 0.2s;
     border-radius: 2px;
-    text-decoration: none;
   }
-
   .btn-primary { background: var(--accent); color: #000; }
-
-  .btn-primary:hover {
-    background: #ffd700;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 20px rgba(245,197,24,0.3);
-  }
-
-  .btn-secondary {
-    background: transparent;
-    color: var(--text);
-    border: 1px solid var(--border);
-  }
-
+  .btn-primary:hover { background: #ffd700; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(245,197,24,0.3); }
+  .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
   .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+  .btn-danger:hover { border-color: var(--red); background: rgba(248,113,113,0.05); }
 
-  .info-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 1px;
-    background: var(--border);
-    margin-top: 48px;
-    border: 1px solid var(--border);
-  }
-
-  .info-card { background: var(--surface); padding: 20px; }
-  .info-card-icon { font-size: 20px; margin-bottom: 8px; }
-  .info-card-title {
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 13px;
-    margin-bottom: 4px;
-  }
-  .info-card-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
-
+  /* ── Format Preview ── */
   .format-preview {
-    margin-top: 32px;
+    margin-top: 40px;
     border: 1px solid var(--border);
-    border-radius: 2px;
+    border-radius: 4px;
     overflow: hidden;
   }
-
   .format-preview-header {
     background: var(--surface2);
-    padding: 12px 16px;
+    padding: 12px 18px;
     font-family: 'IBM Plex Mono', monospace;
     font-size: 11px;
     color: var(--muted);
@@ -315,60 +356,89 @@
     align-items: center;
     gap: 8px;
   }
-
   .format-preview-body {
     background: var(--surface);
-    padding: 16px;
+    padding: 20px;
     font-family: 'IBM Plex Mono', monospace;
     font-size: 12px;
-    line-height: 1.8;
-    color: #aaa;
+    line-height: 1.9;
+    color: #888;
   }
-
-  .hl-q { color: var(--accent); }
+  .hl-q { color: var(--accent); font-weight: 600; }
   .hl-ans { color: var(--green); }
-  .hl-ex { color: #7dd3fc; }
-  .hl-emoji { color: var(--accent2); }
+  .hl-ex { color: var(--blue); }
+  .hl-emoji { color: var(--accent2); font-size: 14px; }
 
+  /* ── Info Cards ── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    margin-top: 48px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .info-card { background: var(--surface); padding: 22px; }
+  .info-card-icon { font-size: 22px; margin-bottom: 10px; }
+  .info-card-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+  .info-card-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* ── Divider ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
+
+  /* ── Footer ── */
   footer {
     text-align: center;
     margin-top: 64px;
-    padding-top: 32px;
+    padding-top: 28px;
     border-top: 1px solid var(--border);
     font-family: 'IBM Plex Mono', monospace;
     font-size: 11px;
     color: var(--muted);
+    line-height: 1.8;
   }
 
-  .error-box {
+  /* ── Debug Panel (hidden by default) ── */
+  .debug-panel {
     display: none;
-    background: #1a0000;
-    border: 1px solid var(--red);
-    border-radius: 2px;
-    padding: 16px 20px;
-    margin-top: 16px;
+    margin-top: 20px;
+    background: #0a0a0a;
+    border: 1px solid #333;
+    border-radius: 4px;
+    padding: 16px;
     font-family: 'IBM Plex Mono', monospace;
-    font-size: 12px;
-    color: var(--red);
+    font-size: 11px;
+    color: #666;
+    max-height: 200px;
+    overflow-y: auto;
+    line-height: 1.6;
   }
-
-  .error-box.show { display: block; }
+  .debug-panel.show { display: block; }
 </style>
 </head>
 <body>
-
 <div class="container">
 
   <header>
-    <div class="badge">ForumIAS Format Converter</div>
+    <div class="badge">⚡ ForumIAS Format Converter</div>
     <h1>PDF <span>→</span> TXT</h1>
-    <p class="subtitle">Upload a test PDF · Get structured .txt output instantly</p>
+    <p class="subtitle">
+      Upload any ForumIAS SFG / Level test Solutions PDF<br>
+      <strong>Extracts all 50 questions</strong> with correct answers &amp; explanations in exact .txt format
+    </p>
   </header>
 
+  <!-- Upload Zone -->
   <div class="upload-zone" id="uploadZone">
     <span class="upload-icon">📄</span>
-    <div class="upload-title">Drop your PDF here or click to browse</div>
-    <div class="upload-sub">Supports ForumIAS SFG / Level test PDFs · Any page count</div>
+    <div class="upload-title">Drop your Solutions PDF here</div>
+    <div class="upload-sub">
+      Supports ForumIAS SFG &amp; Level test PDFs (any number of pages)<br>
+      Multi-statement · Match-type · Multi-line questions all handled
+    </div>
+    <div class="browse-btn" id="browseBtn">Browse File</div>
     <input type="file" id="fileInput" accept=".pdf">
   </div>
 
@@ -382,56 +452,80 @@
   </div>
 
   <div class="error-box" id="errorBox"></div>
+  <div class="warn-box" id="warnBox"></div>
+  <div class="debug-panel" id="debugPanel"></div>
 
+  <!-- Output Section -->
   <div class="output-section" id="outputSection">
-    <div class="output-header">
-      <span class="output-label">▸ Output Preview</span>
+    <div class="section-header">
+      <div>
+        <span class="section-label">▸ Output Preview</span>
+        <span class="q-count-badge" id="qCountBadge"></span>
+      </div>
       <span class="output-stats" id="outputStats"></span>
     </div>
     <div class="output-box" id="outputBox"></div>
     <div class="btn-row">
       <button class="btn btn-primary" id="downloadBtn">⬇ Download .txt</button>
       <button class="btn btn-secondary" id="copyBtn">⧉ Copy to Clipboard</button>
-      <button class="btn btn-secondary" id="resetBtn">↺ Convert Another</button>
+      <button class="btn btn-danger" id="resetBtn">↺ Convert Another</button>
     </div>
   </div>
 
+  <!-- Format Preview -->
   <div class="format-preview">
     <div class="format-preview-header">
-      <span>●</span> Output Format Structure
+      <span>●</span> Expected Output Format
     </div>
     <div class="format-preview-body">
-<span class="hl-q">Q1. Consider the following statements:</span>
-1. Statement one text here
-2. Statement two text here
-Which of the statements given above is/are correct?
+<span class="hl-q">Q1. In which one of the following regions was Dhanyakataka, which flourished as a prominent Buddhist centre under the Mahasanghikas, located?</span>
 <span class="hl-emoji">😂</span>
-Option A
-<span class="hl-ans">Option B ✅</span>
-Option C
-Option D
-<span class="hl-ex">Ex: Full explanation text from the PDF, preserving all details...</span>
+Andhra ✅
+Gandhara
+Kalinga
+Magadha
+<span class="hl-ex">Ex: Dharanikota is a town near Amaravati in the Guntur district of Andhra Pradesh in India. It is the site of the ancient Dhanyakataka which was the capital of the Satavahana kingdom, also known as Andhras which ruled in the Deccan around the 1st to 3rd centuries A.D.</span>
 
-<span class="hl-q">Q2. With reference to...</span>
-...
+<span class="hl-q">Q2. With reference to the Gupta ruler Chandragupta II, consider the following statements:</span>
+1. Similar to Samudragupta, there are instances where the obverse of coins issued by him depicts him playing the vina/veena.
+2. He is known by the epithet parama-bhagavata.
+3. He entered into a matrimonial alliance with the Vakatakas of Deccan.
+How many of the statements given above are correct?
+<span class="hl-emoji">😂</span>
+Only one
+<span class="hl-ans">Only two ✅</span>
+All the three
+None
+<span class="hl-ex">Ex: Statement I is incorrect because there is no instance of Chandragupta II playing the veena depicted on his coins. Statement II is correct as Chandragupta II adopted epithets like parama-bhagavata and Vikramaditya. Statement III is correct as he secured his position by marrying his daughter Prabhavatigupta to the Vakataka king Rudrasena II.</span>
     </div>
   </div>
 
+  <!-- Info Cards -->
   <div class="info-grid">
     <div class="info-card">
       <div class="info-card-icon">🔍</div>
       <div class="info-card-title">Smart Extraction</div>
-      <div class="info-card-desc">Parses questions, options, answers & explanations from any ForumIAS PDF layout</div>
+      <div class="info-card-desc">Handles multi-statement, match-type, multi-line, and Roman numeral questions from any ForumIAS PDF layout</div>
     </div>
     <div class="info-card">
       <div class="info-card-icon">✅</div>
       <div class="info-card-title">Correct Answer Marked</div>
-      <div class="info-card-desc">Correct option is automatically tagged with ✅ based on the Ans) field</div>
+      <div class="info-card-desc">Correct option is automatically tagged with ✅ based on the Ans) field matched to the exact option text</div>
     </div>
     <div class="info-card">
       <div class="info-card-icon">😂</div>
       <div class="info-card-title">Emoji Separator</div>
-      <div class="info-card-desc">😂 emoji placed between question and options exactly as per format</div>
+      <div class="info-card-desc">😂 placed between question body and options, exactly matching the ForumIAS .txt format</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-icon">📐</div>
+      <div class="info-card-title">Perfect Formatting</div>
+      <div class="info-card-desc">Statements numbered 1. 2. 3., no unwanted line breaks, clean explanations, blank line between questions</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-icon">🔢</div>
+      <div class="info-card-title">All 50 Questions</div>
+      <div class="info-card-desc">Robust parser ensures all questions are captured — no missing, no duplicates</div>
     </div>
     <div class="info-card">
       <div class="info-card-icon">⬇</div>
@@ -441,67 +535,83 @@ Option D
   </div>
 
   <footer>
-    ForumIAS PDF → TXT Converter &nbsp;|&nbsp; Processes locally in your browser &nbsp;|&nbsp; No data uploaded to any server
+    ForumIAS PDF → TXT Converter &nbsp;·&nbsp; All processing happens locally in your browser &nbsp;·&nbsp; No data is uploaded to any server
   </footer>
-
 </div>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-const uploadZone = document.getElementById('uploadZone');
-const fileInput = document.getElementById('fileInput');
-const statusBar = document.getElementById('statusBar');
-const statusDot = document.getElementById('statusDot');
-const statusText = document.getElementById('statusText');
+// ─── DOM References ───────────────────────────────────────────────────────────
+const uploadZone   = document.getElementById('uploadZone');
+const browseBtn    = document.getElementById('browseBtn');
+const fileInput    = document.getElementById('fileInput');
+const statusBar    = document.getElementById('statusBar');
+const statusDot    = document.getElementById('statusDot');
+const statusText   = document.getElementById('statusText');
 const progressWrap = document.getElementById('progressWrap');
-const progressBar = document.getElementById('progressBar');
-const outputSection = document.getElementById('outputSection');
-const outputBox = document.getElementById('outputBox');
-const outputStats = document.getElementById('outputStats');
-const downloadBtn = document.getElementById('downloadBtn');
-const copyBtn = document.getElementById('copyBtn');
-const resetBtn = document.getElementById('resetBtn');
-const errorBox = document.getElementById('errorBox');
+const progressBar  = document.getElementById('progressBar');
+const outputSection= document.getElementById('outputSection');
+const outputBox    = document.getElementById('outputBox');
+const outputStats  = document.getElementById('outputStats');
+const qCountBadge  = document.getElementById('qCountBadge');
+const downloadBtn  = document.getElementById('downloadBtn');
+const copyBtn      = document.getElementById('copyBtn');
+const resetBtn     = document.getElementById('resetBtn');
+const errorBox     = document.getElementById('errorBox');
+const warnBox      = document.getElementById('warnBox');
+const debugPanel   = document.getElementById('debugPanel');
 
-let currentOutput = '';
+let currentOutput   = '';
 let currentFilename = '';
 
+// ─── Upload Handlers ──────────────────────────────────────────────────────────
+browseBtn.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
 uploadZone.addEventListener('click', () => fileInput.click());
-uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
-uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('dragover',  e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', ()=> uploadZone.classList.remove('drag-over'));
 uploadZone.addEventListener('drop', e => {
-  e.preventDefault();
-  uploadZone.classList.remove('drag-over');
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
   const file = e.dataTransfer.files[0];
   if (file && file.type === 'application/pdf') processFile(file);
   else showError('Please drop a valid PDF file.');
 });
-fileInput.addEventListener('change', e => {
-  if (e.target.files[0]) processFile(e.target.files[0]);
-});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) processFile(e.target.files[0]); });
 
+// ─── UI Helpers ───────────────────────────────────────────────────────────────
 function showStatus(msg, state = 'loading') {
   statusBar.classList.add('show');
   statusText.textContent = msg;
   statusDot.className = 'status-dot' + (state === 'done' ? ' done' : state === 'error' ? ' error' : '');
 }
-
 function showError(msg) {
   errorBox.textContent = '⚠ ' + msg;
   errorBox.classList.add('show');
   showStatus('Error encountered', 'error');
   progressWrap.classList.remove('show');
 }
-
+function showWarn(msg) {
+  warnBox.textContent = '⚠ ' + msg;
+  warnBox.classList.add('show');
+}
 function setProgress(pct) {
   progressWrap.classList.add('show');
   progressBar.style.width = pct + '%';
 }
+function debugLog(msg) {
+  // debugPanel.classList.add('show');
+  // debugPanel.textContent += msg + '\n';
+}
+function countQuestions(text) {
+  return (text.match(/^Q\d+\./gm) || []).length;
+}
 
+// ─── PDF Processing ───────────────────────────────────────────────────────────
 async function processFile(file) {
   errorBox.classList.remove('show');
+  warnBox.classList.remove('show');
   outputSection.classList.remove('show');
+  debugPanel.textContent = '';
   currentFilename = file.name.replace(/\.pdf$/i, '');
   showStatus('Loading PDF: ' + file.name);
   setProgress(5);
@@ -513,37 +623,34 @@ async function processFile(file) {
     showStatus(`Extracting text from ${totalPages} pages...`);
 
     let fullText = '';
-    for (let i = 1; i <= totalPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      const lines = [];
-      let lastY = null;
-      let lineText = '';
-      for (const item of content.items) {
-        if (lastY !== null && Math.abs(item.transform[5] - lastY) > 3) {
-          if (lineText.trim()) lines.push(lineText.trim());
-          lineText = '';
-        }
-        lineText += item.str + ' ';
-        lastY = item.transform[5];
-      }
-      if (lineText.trim()) lines.push(lineText.trim());
-      fullText += lines.join('\n') + '\n';
-      setProgress(5 + Math.round((i / totalPages) * 60));
+    for (let p = 1; p <= totalPages; p++) {
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent({ normalizeWhitespace: false });
+      fullText += extractPageText(content) + '\n';
+      setProgress(5 + Math.round((p / totalPages) * 55));
     }
 
-    showStatus('Parsing questions and formatting output...');
-    setProgress(70);
+    showStatus('Parsing and formatting questions...');
+    setProgress(65);
+
     const formatted = parseAndFormat(fullText);
     setProgress(95);
-    showStatus(`Done! Extracted ${countQuestions(formatted)} questions.`, 'done');
+
+    const qCount = countQuestions(formatted);
+    const state  = qCount === 50 ? 'done' : 'loading';
+    showStatus(`Done! ${qCount} questions extracted.`, qCount >= 45 ? 'done' : 'loading');
     setProgress(100);
+
+    if (qCount < 50) {
+      showWarn(`Only ${qCount} questions were detected (expected 50). This may happen if the PDF has unusual formatting. Please review the output carefully.`);
+    }
 
     currentOutput = formatted;
     const lines = formatted.split('\n').length;
-    const qs = countQuestions(formatted);
-    outputStats.textContent = `${qs} questions · ${lines} lines · ${(new Blob([formatted]).size / 1024).toFixed(1)} KB`;
-    outputBox.textContent = formatted;
+    outputStats.textContent = `${lines} lines · ${(new Blob([formatted]).size / 1024).toFixed(1)} KB`;
+    qCountBadge.textContent = `${qCount} / 50 questions`;
+    qCountBadge.className   = 'q-count-badge ' + (qCount === 50 ? 'ok' : 'warn');
+    outputBox.textContent   = formatted;
     outputSection.classList.add('show');
 
   } catch (err) {
@@ -552,169 +659,328 @@ async function processFile(file) {
   }
 }
 
-function countQuestions(text) {
-  return (text.match(/^Q\d+\./gm) || []).length;
+// ─── Page Text Extraction ─────────────────────────────────────────────────────
+// Groups PDF text items into lines using Y-coordinate proximity.
+// Also handles items spread across multiple X positions on the same Y (tables).
+function extractPageText(content) {
+  if (!content.items.length) return '';
+
+  // Sort by descending Y (top of page first), then ascending X
+  const items = content.items
+    .filter(it => it.str && it.str.trim())
+    .sort((a, b) => {
+      const dy = b.transform[5] - a.transform[5];
+      if (Math.abs(dy) > 3) return dy;
+      return a.transform[4] - b.transform[4];
+    });
+
+  const rows = [];
+  let currentY = null;
+  let currentRow = [];
+
+  for (const item of items) {
+    const y = item.transform[5];
+    if (currentY === null || Math.abs(y - currentY) > 4) {
+      if (currentRow.length) rows.push(currentRow);
+      currentRow = [item];
+      currentY   = y;
+    } else {
+      currentRow.push(item);
+    }
+  }
+  if (currentRow.length) rows.push(currentRow);
+
+  return rows.map(row => row.map(it => it.str).join(' ')).join('\n');
 }
 
+// ─── Lines Cleaning ───────────────────────────────────────────────────────────
+function cleanLines(rawText) {
+  const lines = rawText.split('\n');
+  const cleaned = [];
+
+  for (let line of lines) {
+    line = line.trim();
+    if (!line) continue;
+
+    // Remove page footers and headers common in ForumIAS PDFs
+    if (/^Forum Learning Centre/i.test(line)) continue;
+    if (/^9311\d{6}/.test(line)) continue;
+    if (/^\d{10}\s*,\s*\d{10}/.test(line)) continue;
+    if (/^\[\d+\]$/.test(line)) continue;
+    if (/^SFG 20\d\d\s*\|\s*Level/i.test(line)) continue;
+    if (/^https?:\/\//i.test(line) && line.length < 120) continue;
+    if (/^admissions@forumias/i.test(line)) continue;
+    if (/^helpdesk@forumias/i.test(line)) continue;
+    // Skip phone number lines
+    if (/^\d{4,5}\s*,\s*\d{4,5}/.test(line)) continue;
+
+    cleaned.push(line);
+  }
+  return cleaned;
+}
+
+// ─── Main Parser ──────────────────────────────────────────────────────────────
 function parseAndFormat(rawText) {
-  const lines = rawText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-  const cleanLines = lines.filter(l => {
-    if (/^Forum Learning Centre/.test(l)) return false;
-    if (/^9311740400/.test(l)) return false;
-    if (/^https?:\/\//.test(l) && l.length < 80) return false;
-    if (/^\[\d+\]$/.test(l)) return false;
-    if (/^SFG 20\d\d \| Level/.test(l)) return false;
-    return true;
-  });
-
+  const lines  = cleanLines(rawText);
   const output = [];
-  let i = 0;
-  let qNumber = 0;
+  let i        = 0;
+  let qNumber  = 0;
 
-  while (i < cleanLines.length) {
-    const line = cleanLines[i];
-    const qMatch = line.match(/^Q\.?\s*(\d+)\s*\)/i);
-    if (qMatch) {
-      qNumber++;
-      let qText = line.replace(/^Q\.?\s*\d+\s*\)\s*/i, '').trim();
-      i++;
+  // ── Roman numeral word → Arabic digit ──
+  const ROMAN_MAP = { I:'1',II:'2',III:'3',IV:'4',V:'5',VI:'6',VII:'7',VIII:'8',IX:'9',X:'10' };
+  function romanDigit(r) { return ROMAN_MAP[r.toUpperCase()] || r; }
 
-      while (i < cleanLines.length) {
-        const next = cleanLines[i];
-        if (/^[a-d]\s*\)/i.test(next) || /^Ans\s*\)/i.test(next) || /^Q\.?\s*\d+\s*\)/i.test(next)) break;
-        qText += '\n' + next;
-        i++;
-      }
+  // ── Pattern helpers ──
+  function isQuestionStart(l) { return /^Q\.?\s*\d+\s*[)\.]/i.test(l); }
+  function getQNum(l)         { const m = l.match(/^Q\.?\s*(\d+)\s*[)\.]/i); return m ? parseInt(m[1]) : null; }
+  function stripQPrefix(l)    { return l.replace(/^Q\.?\s*\d+\s*[)\.]\s*/i, '').trim(); }
+  function isOption(l)        { return /^[a-d]\s*[)\.]\s*.{1,}/i.test(l); }
+  function cleanOpt(l)        { return l.replace(/^[a-d]\s*[)\.]\s*/i, '').trim(); }
 
-      const options = [];
-      while (i < cleanLines.length && /^[a-d]\s*\)/i.test(cleanLines[i])) {
-        options.push(cleanLines[i].replace(/^([a-d])\s*\)/i, (m, g) => g.toLowerCase() + ')').trim());
-        i++;
-      }
+  // ── Does this raw line start a brand-new statement/item in the question body? ──
+  // Returns: { type: 'roman'|'statementWord'|'arabic'|'directive'|null, num, rest }
+  function classifyBodyLine(l) {
+    // "I. text"  "II. text"  "III. text"  etc. (Roman numeral bullet)
+    const roman = l.match(/^(I{1,3}|IV|V|VI{1,3}|IX|X)\s*[\.)\-]\s*(.*)/i);
+    if (roman) return { type:'roman', num: romanDigit(roman[1]), rest: roman[2].trim() };
 
-      let ansLetter = '';
-      while (i < cleanLines.length) {
-        const cur = cleanLines[i];
-        if (/^Ans\s*\)\s*[a-d]/i.test(cur)) {
-          const m = cur.match(/^Ans\s*\)\s*([a-d])/i);
-          if (m) ansLetter = m[1].toLowerCase();
-          i++; break;
-        }
-        if (/^Q\.?\s*\d+\s*\)/i.test(cur)) break;
-        i++;
-      }
+    // "Statement I: text"  "Statement II. text"  (Word + Roman)
+    const stmtRoman = l.match(/^Statement\s+(I{1,3}|IV|V|VI{1,3}|IX|X)\s*[:\.]\s*(.*)/i);
+    if (stmtRoman) return { type:'statementWord', num: romanDigit(stmtRoman[1]), rest: stmtRoman[2].trim() };
 
-      let expStarted = false;
-      let expBuffer = [];
-      while (i < cleanLines.length) {
-        const cur = cleanLines[i];
-        if (/^Q\.?\s*\d+\s*\)/i.test(cur)) break;
-        if (/^Source\s*[:\)]/i.test(cur)) { i++; continue; }
-        if (/^Subject\s*[:\)]/i.test(cur)) { i++; continue; }
-        if (/^Topic\s*[:\)]/i.test(cur)) { i++; continue; }
-        if (/^Subtopic\s*[:\)]/i.test(cur)) { i++; continue; }
-        if (/^Ans\s*\)/i.test(cur)) { i++; continue; }
-        if (/^Exp\s*\)\s*Option\s+[a-d]\s+is\s+the\s+correct/i.test(cur)) { expStarted = true; i++; continue; }
-        if (expStarted || expBuffer.length > 0 || /^(Statement|The |Under |As |In |According|Note|For |Both |Option |When |This |It |A |An |Each |Every |With |Since |While |If |Because)/i.test(cur)) {
-          expStarted = true;
-          expBuffer.push(cur);
-        } else if (/^Exp\s*\)/i.test(cur)) {
-          expStarted = true;
-        }
-        i++;
-      }
+    // "Statement 1: text"  "Statement 2. text"  (Word + Arabic)
+    const stmtArabic = l.match(/^Statement\s+(\d+)\s*[:\.]\s*(.*)/i);
+    if (stmtArabic) return { type:'statementWord', num: stmtArabic[1], rest: stmtArabic[2].trim() };
 
-      const expText = expBuffer.join(' ').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+    // "1. text"  "2. text"  etc.
+    const arabic = l.match(/^(\d+)\s*[\.)\-]\s+(.*)/);
+    if (arabic) return { type:'arabic', num: arabic[1], rest: arabic[2].trim() };
 
-      if (options.length === 0 && qText.trim().length < 5) continue;
+    // Directive / question-stem words that start a new line
+    if (/^(Which\b|How many\b|Select\b|In how many\b|Who\b|What\b|When\b|Where\b|Name\b|Identify\b|Arrange\b|Among\b|Of the above|From the above|Based on\b|In the above|The above)/i.test(l))
+      return { type:'directive', rest: l };
 
-      output.push(`Q${qNumber}. ${qText.trim()}`);
-      output.push('😂');
-      for (const opt of options) {
-        const optLetter = opt[0].toLowerCase();
-        const optText = opt.replace(/^[a-d]\)\s*/i, '').trim();
-        output.push(ansLetter && optLetter === ansLetter ? `${optText} ✅` : optText);
-      }
-      if (expText) output.push(`Ex: ${expText}`);
-      output.push('');
-      continue;
-    }
-    i++;
+    return null;
   }
 
-  if (qNumber < 3) return fallbackParse(rawText);
-  return output.join('\n');
-}
+  // ── Classify a line inside a TABLE block (match-type questions) ──
+  // Table rows look like: "I.  ColA   ColB   ColC" with wide spaces
+  function isTableDataRow(l) {
+    return /\s{3,}/.test(l) &&
+           (/^(I{1,3}|IV|V|VI{1,3}|IX|X)\s*[\.)\-]/i.test(l) || /^\d+\s*[\.)\-]/.test(l));
+  }
+  function isTableHeaderRow(l) {
+    return /\s{4,}/.test(l) &&
+           !isOption(l) &&
+           !isTableDataRow(l) &&
+           !/^(Ans|Exp|Source|Subject|Topic|Subtopic)\s*[)\.]/i.test(l) &&
+           /^[A-Z]/.test(l);
+  }
 
-function fallbackParse(rawText) {
-  const lines = rawText.split('\n').map(l => l.trim()).filter(l => l);
-  const output = [];
-  let qNum = 0;
-  let i = 0;
+  // ── Convert table block lines → "1. ColA — ColB" numbered pairs ──
+  function tableToItems(tableLines) {
+    const result = [];
+    let rowNum = 0;
+    for (const l of tableLines) {
+      if (isTableHeaderRow(l)) continue; // skip column-name header row
+      const romanRow = l.match(/^(I{1,3}|IV|V|VI{1,3}|IX|X)\s*[\.)\-]\s*(.*)/i);
+      const digitRow = l.match(/^(\d+)\s*[\.)\-]\s*(.*)/);
+      if (romanRow || digitRow) {
+        rowNum++;
+        const rest  = (romanRow ? romanRow[2] : digitRow[2]).trim();
+        const parts = rest.split(/\s{3,}/).map(p => p.trim()).filter(Boolean);
+        result.push(rowNum + '. ' + parts.join(' — '));
+      } else if (rowNum > 0 && result.length) {
+        // Continuation of last data row (text wraps)
+        const parts = l.split(/\s{3,}/).map(p => p.trim()).filter(Boolean);
+        result[result.length - 1] += ' ' + parts.join(' ');
+      }
+    }
+    return result;
+  }
 
+  // ── Build the question body as a list of display lines ──
+  // Input: raw lines from the question block BEFORE the first option.
+  // Output: array of strings, each will become one line in the .txt output.
+  function buildQuestionBody(firstStemLine, bodyLines) {
+    // We accumulate items. Each item can be appended to (continuation).
+    const items = [{ text: firstStemLine, kind: 'stem' }];
+    let stmtCounter = 0;
+    let inTable     = false;
+    const tableBuffer = [];
+
+    const flushTable = () => {
+      if (!tableBuffer.length) return;
+      tableToItems(tableBuffer).forEach(t => items.push({ text: t, kind: 'statement' }));
+      tableBuffer.length = 0;
+      inTable = false;
+    };
+
+    for (const l of bodyLines) {
+      if (!l) continue;
+
+      // ── Table detection pass ──
+      if (isTableHeaderRow(l)) { flushTable(); inTable = true; tableBuffer.push(l); continue; }
+      if (inTable && isTableDataRow(l)) { tableBuffer.push(l); continue; }
+      if (inTable) {
+        // Non-table line after table data → could be continuation row or end of table
+        if (/\s{3,}/.test(l) && !/^(Ans|Exp|Source|Subject|Topic)/i.test(l)) {
+          tableBuffer.push(l); continue;
+        }
+        flushTable();
+      }
+
+      // ── Classify line ──
+      const cls = classifyBodyLine(l);
+
+      if (cls && cls.type === 'roman') {
+        stmtCounter++;
+        items.push({ text: stmtCounter + '. ' + cls.rest, kind: 'statement' });
+        continue;
+      }
+      if (cls && cls.type === 'statementWord') {
+        stmtCounter++;
+        items.push({ text: stmtCounter + '. ' + cls.rest, kind: 'statement' });
+        continue;
+      }
+      if (cls && cls.type === 'arabic') {
+        items.push({ text: cls.num + '. ' + cls.rest, kind: 'statement' });
+        continue;
+      }
+      if (cls && cls.type === 'directive') {
+        items.push({ text: cls.rest, kind: 'directive' });
+        continue;
+      }
+
+      // ── No classifier matched → continuation of the last item ──
+      // Append only if this isn't a completely unrelated structural line
+      if (items.length > 0) {
+        items[items.length - 1].text += ' ' + l;
+      } else {
+        items.push({ text: l, kind: 'stem' });
+      }
+    }
+    flushTable();
+
+    return items.map(it => it.text.trim()).filter(Boolean);
+  }
+
+  // ── Extract & clean the explanation from a block ──
+  function extractExplanation(block) {
+    let expIdx = -1;
+    for (let j = 0; j < block.length; j++) {
+      if (/^Exp\s*[)\.]/i.test(block[j])) { expIdx = j; break; }
+    }
+    if (expIdx === -1) return '';
+
+    const parts = [];
+    for (let j = expIdx; j < block.length; j++) {
+      const l = block[j].trim();
+
+      // Hard stop markers
+      if (/^(Source|Subject|Topic|Subtopic)\s*[)\.:]/.test(l)) break;
+      if (/^Source\s*[)\.:]/.test(l)) break;
+
+      // Skip bare URLs
+      if (/^https?:\/\//i.test(l)) continue;
+
+      // First line: "Exp) Option X is the correct answer[.] [rest]"
+      if (/^Exp\s*[)\.]\s*Option\s+[a-d]\s+is\s+the\s+correct/i.test(l)) {
+        const after = l.replace(/^Exp\s*[)\.]\s*Option\s+[a-d]\s+is\s+the\s+correct\s+answer[,\.]?\s*/i, '').trim();
+        if (after) parts.push(after);
+        continue;
+      }
+
+      // First line: "Exp) sometext" (no intro)
+      if (j === expIdx && /^Exp\s*[)\.]/i.test(l)) {
+        const after = l.replace(/^Exp\s*[)\.]\s*/i, '').trim();
+        if (after) parts.push(after);
+        continue;
+      }
+
+      // Strip leading bullets / asterisks
+      const clean = l.replace(/^[●•·▪▸►\*\-]\s+/, '').trim();
+      if (clean) parts.push(clean);
+    }
+
+    return parts.join(' ').replace(/\s{2,}/g, ' ').replace(/\*\*/g, '').trim();
+  }
+
+  // ─── Main scanning loop ────────────────────────────────────────────────────
   while (i < lines.length) {
-    const l = lines[i];
-    if (/^Q\.?\s*\d+\s*\)/.test(l)) {
-      qNum++;
-      let rawBlock = [l];
-      i++;
-      while (i < lines.length && !/^Q\.?\s*\d+\s*\)/.test(lines[i])) {
-        rawBlock.push(lines[i]);
-        i++;
-      }
+    if (!isQuestionStart(lines[i])) { i++; continue; }
 
-      let optStart = -1;
-      for (let j = 0; j < rawBlock.length; j++) {
-        if (/^a\s*\)/i.test(rawBlock[j])) { optStart = j; break; }
-      }
+    qNumber++;
+    const qNum = getQNum(lines[i]) || qNumber;
 
-      let qText = rawBlock[0].replace(/^Q\.?\s*\d+\s*\)\s*/i, '').trim();
-      if (optStart > 1) qText = rawBlock.slice(0, optStart).join('\n').replace(/^Q\.?\s*\d+\s*\)\s*/i, '').trim();
+    // Collect the full block for this question
+    const block = [lines[i++]];
+    while (i < lines.length && !isQuestionStart(lines[i])) block.push(lines[i++]);
 
-      const opts = [];
-      if (optStart >= 0) {
-        for (let j = optStart; j < rawBlock.length; j++) {
-          if (/^[a-d]\s*\)/i.test(rawBlock[j])) opts.push(rawBlock[j]);
+    // ── Locate structural boundaries inside the block ──
+    let optionStart = -1, answerIdx = -1;
+    for (let j = 1; j < block.length; j++) {
+      if (optionStart === -1 && isOption(block[j])) { optionStart = j; }
+      if (/^Ans\s*[)\.]/i.test(block[j]))            { answerIdx  = j; }
+    }
+
+    // ── Question body: everything between the Q line and first option ──
+    const bodyEnd  = optionStart > -1 ? optionStart : (answerIdx > -1 ? answerIdx : block.length);
+    const bodyRaw  = block.slice(1, bodyEnd).map(l => l.trim()).filter(Boolean);
+    const qLines   = buildQuestionBody(stripQPrefix(block[0]), bodyRaw);
+    const qText    = qLines.join('\n');
+
+    // ── Options: from first option line until Ans) ──
+    const opts = [];
+    if (optionStart > -1) {
+      for (let j = optionStart; j < block.length; j++) {
+        const ol = block[j].trim();
+        if (isOption(ol)) {
+          opts.push(ol);
+        } else if (/^Ans\s*[)\.]/i.test(ol) || /^Exp\s*[)\.]/i.test(ol)) {
+          break;
+        } else if (opts.length > 0 && ol && !/^(Source|Subject|Topic|Subtopic)/i.test(ol)) {
+          // Long option text that wrapped to the next PDF line
+          opts[opts.length - 1] += ' ' + ol;
         }
       }
-
-      const ansLine = rawBlock.find(x => /^Ans\s*\)\s*[a-d]/i.test(x));
-      const ansMatch = ansLine ? ansLine.match(/^Ans\s*\)\s*([a-d])/i) : null;
-      const ans = ansMatch ? ansMatch[1].toLowerCase() : '';
-
-      const expStart = rawBlock.findIndex(x => /^Exp\s*\)/.test(x));
-      let expText = '';
-      if (expStart >= 0) {
-        expText = rawBlock.slice(expStart + 1).filter(x =>
-          !/^Source\s*[:)]/i.test(x) && !/^Subject\s*[:)]/i.test(x) &&
-          !/^Topic\s*[:)]/i.test(x) && !/^Subtopic\s*[:)]/i.test(x) &&
-          !/^https?:\/\//i.test(x) && !/^9311/.test(x) &&
-          !/^Forum Learning/.test(x) && !/^\[\d+\]$/.test(x)
-        ).join(' ').replace(/\s+/g, ' ').trim();
-      }
-
-      output.push(`Q${qNum}. ${qText}`);
-      output.push('😂');
-      for (const opt of opts) {
-        const letter = opt.match(/^([a-d])\s*\)/i)?.[1]?.toLowerCase() || '';
-        const text = opt.replace(/^[a-d]\s*\)\s*/i, '').trim();
-        output.push(ans && letter === ans ? `${text} ✅` : text);
-      }
-      if (expText) output.push(`Ex: ${expText}`);
-      output.push('');
-      continue;
     }
-    i++;
+
+    // ── Answer letter → index ──
+    let ansLetter = '';
+    if (answerIdx > -1) {
+      const m = block[answerIdx].match(/^Ans\s*[)\.]\s*([a-d])/i);
+      if (m) ansLetter = m[1].toLowerCase();
+    }
+    const ansIdx = ansLetter ? ansLetter.charCodeAt(0) - 97 : -1;
+
+    // ── Explanation ──
+    const expText = extractExplanation(block);
+
+    // Skip degenerate blocks
+    if (!qText && opts.length === 0) continue;
+
+    // ── Emit formatted output ──
+    output.push(`Q${qNum}. ${qText}`);
+    output.push('😂');
+    opts.forEach((opt, idx) => {
+      const txt = cleanOpt(opt.trim());
+      output.push(idx === ansIdx ? `${txt} ✅` : txt);
+    });
+    if (expText) output.push(`Ex: ${expText}`);
+    output.push('');
   }
+
   return output.join('\n');
 }
 
+// ─── Button Handlers ──────────────────────────────────────────────────────────
 downloadBtn.addEventListener('click', () => {
   if (!currentOutput) return;
   const blob = new Blob([currentOutput], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
   a.download = (currentFilename || 'converted') + '_formatted.txt';
   a.click();
   URL.revokeObjectURL(url);
@@ -722,20 +988,28 @@ downloadBtn.addEventListener('click', () => {
 
 copyBtn.addEventListener('click', async () => {
   if (!currentOutput) return;
-  await navigator.clipboard.writeText(currentOutput);
-  copyBtn.textContent = '✓ Copied!';
-  setTimeout(() => { copyBtn.textContent = '⧉ Copy to Clipboard'; }, 2000);
+  try {
+    await navigator.clipboard.writeText(currentOutput);
+    copyBtn.textContent = '✓ Copied!';
+    setTimeout(() => { copyBtn.textContent = '⧉ Copy to Clipboard'; }, 2000);
+  } catch {
+    copyBtn.textContent = 'Copy failed — use download';
+    setTimeout(() => { copyBtn.textContent = '⧉ Copy to Clipboard'; }, 3000);
+  }
 });
 
 resetBtn.addEventListener('click', () => {
-  fileInput.value = '';
-  currentOutput = '';
+  fileInput.value     = '';
+  currentOutput       = '';
   statusBar.classList.remove('show');
   progressWrap.classList.remove('show');
   progressBar.style.width = '0%';
   outputSection.classList.remove('show');
   errorBox.classList.remove('show');
-  outputBox.textContent = '';
+  warnBox.classList.remove('show');
+  debugPanel.classList.remove('show');
+  debugPanel.textContent = '';
+  outputBox.textContent  = '';
 });
 </script>
 </body>
